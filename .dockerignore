@@ -1,0 +1,7 @@
+**
+!app/
+!app/**
+!requirements.txt
+!Procfile
+app/**/__pycache__/
+app/**/.env*

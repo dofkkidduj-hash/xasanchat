@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>XasanChat</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <main id="loginScreen" class="login-screen">
+    <section class="login-card" aria-labelledby="loginTitle">
+      <div class="brand-symbol brand-symbol-large" aria-hidden="true">X</div>
+      <h1 id="loginTitle">XasanChat</h1>
+      <form id="loginForm" novalidate>
+        <label for="username">Foydalanuvchi nomi</label>
+        <div class="field field-prefix"><span aria-hidden="true">@</span><input id="username" name="username" autocomplete="username" maxlength="64" autocapitalize="none" spellcheck="false" required></div>
+        <label for="password">Parol</label>
+        <div class="field"><input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required></div>
+        <p id="loginError" class="field-message" role="alert" hidden></p>
+        <button id="loginButton" class="primary login-button" type="submit">Kirish <span aria-hidden="true">→</span></button>
+      </form>
+    </section>
+  </main>
+
+  <main id="workspace" class="workspace" hidden>
+    <aside class="sidebar" aria-label="Yon panel">
+      <header class="sidebar-header">
+        <div class="brand"><span class="brand-symbol" aria-hidden="true">X</span><span>XasanChat</span></div>
+        <div class="account"><span id="accountName" class="account-name"></span><button id="logoutButton" class="plain-button" type="button">Chiqish <span aria-hidden="true">↗</span></button></div>
+      </header>
+      <section id="memberSidebar" class="member-sidebar" hidden>
+        <form id="searchForm" class="search-form" novalidate>
+          <label for="searchInput" class="sr-only">Foydalanuvchi nomini qidirish</label>
+          <div class="field search-field"><span class="icon icon-search" aria-hidden="true"></span><input id="searchInput" type="search" placeholder="@nom bo‘yicha qidirish" maxlength="25" autocomplete="off" autocapitalize="none" spellcheck="false" required></div>
+          <button class="icon-button search-button" type="submit" title="Suhbatni ochish" aria-label="Suhbatni ochish">→</button>
+        </form>
+        <div class="list-heading"><h2>Suhbatlar</h2><span id="chatCount" hidden></span></div>
+        <nav id="chatList" class="chat-list" aria-label="Suhbatlar ro‘yxati"></nav>
+        <p id="noChats" class="side-empty">Suhbat boshlash uchun foydalanuvchi nomini kiriting.</p>
+      </section>
+      <nav id="adminSidebar" class="admin-sidebar" aria-label="Boshqaruv" hidden>
+        <div class="list-heading"><h2>Boshqaruv</h2></div>
+        <button id="mediaTab" class="side-tab" aria-current="page" type="button"><span aria-hidden="true">▧</span> Rasm va videolar</button>
+        <button id="usersTab" class="side-tab" type="button"><span aria-hidden="true">◎</span> Foydalanuvchilar</button>
+      </nav>
+    </aside>
+
+    <section class="work-area" aria-label="Asosiy panel">
+      <div id="notice" class="notice" role="alert" hidden><p id="noticeText"></p><button id="retryButton" class="plain-button" type="button" hidden>Qayta ulanish</button><button id="closeNotice" class="icon-button" type="button" title="Yopish" aria-label="Yopish">×</button></div>
+
+      <section id="emptyRoom" class="empty-room">
+        <div class="empty-state">
+          <span class="empty-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+          <h2>Suhbatni tanlang</h2>
+          <p>Mavjud suhbatni oching yoki foydalanuvchi nomi orqali yangisini boshlang.</p>
+        </div>
+      </section>
+
+      <section id="chatPanel" class="chat-panel" aria-label="Joriy suhbat" hidden>
+        <header class="chat-header">
+          <button id="backButton" class="icon-button mobile-back" type="button" title="Suhbatlarga qaytish" aria-label="Suhbatlarga qaytish">←</button>
+          <span id="chatAvatar" class="avatar header-avatar" aria-hidden="true"></span>
+          <div class="chat-title"><h2 id="peerName"></h2><p id="peerStatus" aria-live="polite"></p></div>
+          <span id="chatNumber" class="chat-number" title="Suhbat raqami"></span>
+        </header>
+        <div id="messagesBox" class="messages-box" aria-label="Xabarlar" tabindex="0">
+          <button id="historyButton" class="history-button" type="button" hidden>Avvalgi xabarlar</button>
+          <div id="messageList" class="message-list" role="log" aria-live="polite" aria-relevant="additions"></div>
+          <p id="noMessages" class="no-messages" hidden>Bu suhbatda hali xabar yo‘q.</p>
+        </div>
+        <div id="captureBar" class="capture-bar" hidden>
+          <video id="cameraPreview" autoplay playsinline muted disablepictureinpicture hidden></video>
+          <span class="record-dot" aria-hidden="true"></span><span id="captureLabel"></span>
+          <button id="cancelCapture" class="plain-button" type="button">Bekor qilish</button>
+          <button id="finishCapture" class="primary" type="button">Yuborish</button>
+        </div>
+        <form id="composer" class="composer" novalidate>
+          <input id="fileInput" type="file" accept="image/*,video/*" hidden>
+          <button id="attachButton" class="icon-button composer-button" type="button" title="Rasm yoki video biriktirish" aria-label="Rasm yoki video biriktirish"><span class="icon icon-clip" aria-hidden="true"></span></button>
+          <button id="videoButton" class="icon-button composer-button" type="button" title="Dumaloq video yozish" aria-label="Dumaloq video yozish"><span class="icon icon-round" aria-hidden="true"></span></button>
+          <button id="voiceButton" class="icon-button composer-button" type="button" title="Ovozli xabar yozish" aria-label="Ovozli xabar yozish"><span class="icon icon-mic" aria-hidden="true"></span></button>
+          <label for="messageInput" class="sr-only">Xabar matni</label>
+          <textarea id="messageInput" placeholder="Xabar yozing…" rows="1" maxlength="20000" autocomplete="off"></textarea>
+          <button id="sendButton" class="icon-button send-button" type="submit" title="Xabarni yuborish" aria-label="Xabarni yuborish">➤</button>
+        </form>
+      </section>
+
+      <section id="adminPanel" class="admin-panel" aria-label="Boshqaruv paneli" hidden>
+        <header class="admin-header"><h2 id="adminHeading">Rasm va videolar</h2></header>
+        <section id="mediaPanel" class="admin-content">
+          <form id="adminMediaForm" class="admin-form media-search" novalidate>
+            <label for="adminChatId">Suhbat raqami</label>
+            <div class="fieldset-row"><div class="field"><input id="adminChatId" inputmode="numeric" autocomplete="off" maxlength="16" required></div><button class="primary" type="submit">Ko‘rsatish</button></div>
+          </form>
+          <p id="adminMediaEmpty" class="muted" hidden>Bu suhbatda rasm yoki video yo‘q.</p>
+          <div id="adminMediaList" class="admin-list"></div>
+        </section>
+        <section id="usersPanel" class="admin-content" hidden>
+          <form id="createUserForm" class="admin-form create-form" novalidate>
+            <h3>Foydalanuvchi qo‘shish</h3>
+            <div class="create-fields">
+              <div><label for="newFirstName">Ism</label><div class="field"><input id="newFirstName" maxlength="80" required></div></div>
+              <div><label for="newLastName">Familiya</label><div class="field"><input id="newLastName" maxlength="80" required></div></div>
+              <div><label for="newUsername">Foydalanuvchi nomi</label><div class="field field-prefix"><span aria-hidden="true">@</span><input id="newUsername" maxlength="25" autocomplete="off" autocapitalize="none" spellcheck="false" required></div></div>
+              <div><label for="newPassword">Parol</label><div class="field"><input id="newPassword" type="password" maxlength="128" autocomplete="new-password" required></div></div>
+            </div>
+            <button class="primary" type="submit">Qo‘shish</button>
+          </form>
+          <p id="adminUsersEmpty" class="muted" hidden>Hali foydalanuvchi qo‘shilmagan.</p>
+          <div id="adminUserList" class="admin-list"></div>
+        </section>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
