@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     MEDIA_DIR: Path = Path("data/media")
     MEDIA_MASTER_KEY: SecretStr | None = None
     PUBLIC_ORIGIN: str | None = None
+    RAILWAY_PUBLIC_DOMAIN: str | None = None
 
     @property
     def media_master_key(self) -> bytes:
@@ -63,8 +64,11 @@ def get_settings() -> Settings:
             raise ValueError
     except (ValueError, binascii.Error):
         raise RuntimeError("MEDIA_MASTER_KEY uchun 32 baytli kalitni Base64 shaklida kiriting.") from None
-    if settings.PUBLIC_ORIGIN:
-        origin = urlsplit(settings.PUBLIC_ORIGIN.rstrip("/"))
+    public_origin = settings.PUBLIC_ORIGIN
+    if not public_origin and settings.RAILWAY_PUBLIC_DOMAIN:
+        public_origin = f"https://{settings.RAILWAY_PUBLIC_DOMAIN}"
+    if public_origin:
+        origin = urlsplit(public_origin.rstrip("/"))
         if origin.scheme not in {"http", "https"} or not origin.hostname or any(
             (origin.path, origin.query, origin.fragment, origin.username, origin.password)
         ):
