@@ -3,6 +3,7 @@
 const ui = Object.fromEntries([...document.querySelectorAll("[id]")].map(node => [node.id, node]));
 const MAX_BYTES = 50 * 1024 * 1024;
 const PAGE_SIZE = 50;
+const CHAT_POLL_INTERVAL = 2500;
 const LOGIN_FAILURE = "Kirish amalga oshmadi. Yana urinib ko‘ring.";
 const CONNECTION_FAILURE = "Aloqa uzildi. Qayta ulanishga urinib ko‘ring.";
 const MEDIA_FAILURE = "Faylni ochib bo‘lmadi.";
@@ -117,6 +118,7 @@ function closeRoom() {
       releaseCapture();
     }
     clearInterval(previous.heartbeat);
+    clearInterval(previous.pollTimer);
     clearTimeout(previous.connectTimer);
     clearTimeout(previous.typingTimer);
     previous.observer?.disconnect();
@@ -394,7 +396,7 @@ async function search(event) {
   finally { submit.disabled = false; }
 }
 
-function openRoom(chat) {
+function openRoom(chat, {httpOnly = false} = {}) {
   const owner = session;
   if (!owner || owner.role !== "user" || recover || room?.chat.id === chat.id) return;
   closeRoom();
@@ -402,10 +404,51 @@ function openRoom(chat) {
   const saved = records.get(chat.id) || {items: new Map(), cursor: null, earlier: false};
   records.set(chat.id, saved);
   const view = {
-    ...createScope(), owner, chat, saved, rows: new Map(), ready: false, online: false, delivered: chat.delivered_through || 0,
+    ...createScope(), owner, chat, saved, rows: new Map(), httpOnly, ready: httpOnly, online: false,
+    delivered: chat.delivered_through || 0,
     typing: false, lastTyping: 0, lastPong: Date.now(), lastAck: 0, syncing: false, resync: false,
   };
   room = view;
+  if (httpOnly) {
+    view.pollTimer = setInterval(() => {
+      if (!view.syncing) syncRoom(view);
+    }, CHAT_POLL_INTERVAL);
+    syncRoom(view);
+    return;
+  }
+  showRoom(view);
+
+  function disconnect() {
+    if (room !== view) return;
+    if (view.ready) {
+      closedFailure(new RequestFailure(CONNECTION_FAILURE), owner);
+      return;
+    }
+    view.saved.items.clear();
+    records.delete(chat.id);
+    closeRoom();
+    openRoom(chat, {httpOnly: true});
+  }
+
+  try {
+    const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+    const endpoint = new URL("/ws/chats/" + chat.id, location.href);
+    endpoint.protocol = scheme;
+    const socket = new WebSocket(endpoint, ["xasanchat", "bearer." + owner.token]);
+    view.socket = socket;
+    socket.addEventListener("message", event => receiveSocket(view, event));
+    socket.addEventListener("close", (event) => {
+      if (room !== view) return;
+      if (event.code === 4001) endSession("Kirish muddati tugadi. Qayta kiring.");
+      else if (event.code === 4004) closedFailure(new RequestFailure("Suhbat mavjud emas yoki uni ochish huquqi yo‘q.", 404), owner);
+      else disconnect();
+    });
+    view.connectTimer = setTimeout(disconnect, 4000);
+  } catch { disconnect(); }
+}
+
+function showRoom(view) {
+  const {chat} = view;
   ui.workspace.dataset.active = "true";
   ui.emptyRoom.hidden = true;
   ui.chatPanel.hidden = false;
@@ -415,25 +458,6 @@ function openRoom(chat) {
   setRoomControls(view, false);
   drawChats();
   updatePresence(view);
-
-  function disconnect() {
-    if (room !== view) return;
-    closedFailure(new RequestFailure(CONNECTION_FAILURE), owner);
-  }
-
-  try {
-    const scheme = location.protocol === "https:" ? "wss:" : "ws:";
-    const socket = new WebSocket(`${scheme}//${location.host}/ws/chats/${chat.id}`, ["xasanchat", `bearer.${owner.token}`]);
-    view.socket = socket;
-    socket.addEventListener("message", event => receiveSocket(view, event));
-    socket.addEventListener("close", (event) => {
-      if (room !== view) return;
-      if (event.code === 4001) endSession("Kirish muddati tugadi. Qayta kiring.");
-      else if (event.code === 4004) closedFailure(new RequestFailure("Suhbat mavjud emas yoki uni ochish huquqi yo‘q.", 404), owner);
-      else disconnect();
-    });
-    view.connectTimer = setTimeout(disconnect, 7000);
-  } catch { disconnect(); }
 }
 
 function socketSend(view, payload) {
@@ -505,7 +529,10 @@ function receiveSocket(view, event) {
 
 function updatePresence(view) {
   if (room !== view) return;
-  ui.peerStatus.textContent = !view.ready ? "Ulanmoqda…" : view.typing ? "Yozmoqda…" : view.online ? "Tarmoqda" : "Tarmoqda emas";
+  if (!view.ready) ui.peerStatus.textContent = "Ulanmoqda…";
+  else if (view.httpOnly) ui.peerStatus.textContent = "Suhbat yangilanmoqda";
+  else if (view.typing) ui.peerStatus.textContent = "Yozmoqda…";
+  else ui.peerStatus.textContent = view.online ? "Tarmoqda" : "Tarmoqda emas";
   ui.peerStatus.dataset.online = String(view.ready && view.online);
 }
 
@@ -539,6 +566,7 @@ async function syncRoom(view) {
         for (const message of page) view.saved.cursor = Math.max(view.saved.cursor || 0, message.id);
         const firstDraw = !view.initialized;
         view.initialized = true;
+        if (firstDraw && view.httpOnly) showRoom(view);
         mergeMessages(view, page, {redraw: firstDraw});
         setRoomControls(view, !view.pending);
         // The newest initial page is bounded. Only a delta page can require another page.
